@@ -4,6 +4,9 @@ package com.xwyyds;
  * 描述对某个资源具有哪些操作
  */
 public interface Permission {
+
+    Permission PERMIT_ALL = PermitAllPermission.INSTANCE;
+
     /**
      * 该权限是针对哪个资源？
      */

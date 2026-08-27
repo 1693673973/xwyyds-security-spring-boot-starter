@@ -1,6 +1,7 @@
 package com.xwyyds;
 
 public enum ResourceType {
+    ANY("*", "任何资源"),
     API("API", "API资源"),
     DATA("DATA", "数据资源"),
     DATABASE_TABLE("DATABASE_TABLE", "数据库表"),

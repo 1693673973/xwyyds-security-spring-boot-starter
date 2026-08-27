@@ -1,12 +1,16 @@
 package com.xwyyds;
 
 
+import com.xwyyds.support.PermissionActions;
+
 import java.util.Set;
 
 /**
  * 描述多个权限动作
  */
 public interface Actions {
+
+    Actions ALL = PermissionActions.ALL;
 
     /**
      * 是否包含该权限动作
@@ -24,7 +28,9 @@ public interface Actions {
      */
     default boolean contains(String actionName) {
         return contains(new Action(actionName));
-    };
+    }
+
+    ;
 
     /**
      * 是否包含所有动作

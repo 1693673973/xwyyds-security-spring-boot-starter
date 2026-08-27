@@ -9,27 +9,27 @@ import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Method;
 import java.util.*;
 
-public class AnnotationAccessControlAttributeSource extends AbstractFallbackAccessControlAttributeSource {
+public class AnnotationAccessControlInfoSource extends AbstractFallbackAccessControlInfoSource {
 
     private final Set<AccessControlAnnotationParser> annotationParsers;
 
     private boolean publicMethodsOnly = true;
 
-    public AnnotationAccessControlAttributeSource() {
+    public AnnotationAccessControlInfoSource() {
         this.annotationParsers = Collections.singleton(new SpringAccessControlAnnotationParser());
     }
 
-    public AnnotationAccessControlAttributeSource(boolean publicMethodsOnly) {
+    public AnnotationAccessControlInfoSource(boolean publicMethodsOnly) {
         this();
         this.publicMethodsOnly = publicMethodsOnly;
     }
 
-    public AnnotationAccessControlAttributeSource(AccessControlAnnotationParser annotationParser) {
+    public AnnotationAccessControlInfoSource(AccessControlAnnotationParser annotationParser) {
         Assert.notNull(annotationParser, "AccessControlAnnotationParser must not be null");
         this.annotationParsers = Collections.singleton(annotationParser);
     }
 
-    public AnnotationAccessControlAttributeSource(AccessControlAnnotationParser... annotationParsers) {
+    public AnnotationAccessControlInfoSource(AccessControlAnnotationParser... annotationParsers) {
         Assert.notNull(annotationParsers, "At least one AccessControlAnnotationParser needs to be specified");
         this.annotationParsers = Set.of(annotationParsers);
     }
@@ -45,32 +45,32 @@ public class AnnotationAccessControlAttributeSource extends AbstractFallbackAcce
     }
 
     @Override
-    protected @Nullable Collection<AccessControlAttribute> findAccessControlAttributes(Class<?> clazz) {
-        return determineAccessControlAttributes(clazz);
+    protected @Nullable Collection<AccessControlInfo> findAccessControlInfos(Class<?> clazz) {
+        return determineAccessControlInfos(clazz);
     }
 
     @Override
-    protected @Nullable Collection<AccessControlAttribute> findAccessControlAttributes(Method method) {
-        return determineAccessControlAttributes(method);
+    protected @Nullable Collection<AccessControlInfo> findAccessControlInfos(Method method) {
+        return determineAccessControlInfos(method);
     }
 
-    protected @Nullable Collection<AccessControlAttribute> determineAccessControlAttributes(AnnotatedElement element) {
-        Collection<AccessControlAttribute> acAttrs = null;
+    protected @Nullable Collection<AccessControlInfo> determineAccessControlInfos(AnnotatedElement element) {
+        Collection<AccessControlInfo> acInfos = null;
         for (AccessControlAnnotationParser parser : this.annotationParsers) {
-            Collection<AccessControlAttribute> attributes = parser.parseAccessControlAnnotations(element);
-            if (attributes != null) {
-                if (acAttrs == null) {
-                    acAttrs = attributes;
+            Collection<AccessControlInfo> infos = parser.parseAccessControlInfos(element);
+            if (infos != null) {
+                if (acInfos == null) {
+                    acInfos = infos;
                 }
                 else {
-                    Collection<AccessControlAttribute> combined = new ArrayList<>(acAttrs.size() + attributes.size());
-                    combined.addAll(acAttrs);
-                    combined.addAll(attributes);
-                    acAttrs = combined;
+                    Collection<AccessControlInfo> combined = new ArrayList<>(acInfos.size() + infos.size());
+                    combined.addAll(acInfos);
+                    combined.addAll(infos);
+                    acInfos = combined;
                 }
             }
         }
-        return acAttrs;
+        return acInfos;
     }
 
     @Override

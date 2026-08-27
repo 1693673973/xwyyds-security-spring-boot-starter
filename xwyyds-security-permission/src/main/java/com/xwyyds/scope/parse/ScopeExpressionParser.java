@@ -1,6 +1,7 @@
 package com.xwyyds.scope.parse;
 
 import com.xwyyds.scope.other.ScopeParseException;
+import jakarta.annotation.Nullable;
 
 /**
  * 权限作用域表达式解析者
@@ -23,6 +24,6 @@ public interface ScopeExpressionParser {
      * @return 已解析的权限作用域表达式
      * @throws ScopeParseException 如果解析过程中发生错误
      */
-    ScopeExpression parseExpression(String expression, ScopeParserContext context) throws ScopeParseException;
+    ScopeExpression parseExpression(String expression,@Nullable ScopeParserContext context) throws ScopeParseException;
 
 }

@@ -1,9 +1,9 @@
 package com.xwyyds;
 
-import com.xwyyds.interceptor.AccessControlAttributeSourceAdvisor;
+import com.xwyyds.interceptor.AccessControlInfoSourceAdvisor;
 import com.xwyyds.interceptor.AccessControlInterceptor;
-import com.xwyyds.interceptor.AccessControlAttributeSource;
-import com.xwyyds.interceptor.AnnotationAccessControlAttributeSource;
+import com.xwyyds.interceptor.AccessControlInfoSource;
+import com.xwyyds.interceptor.AnnotationAccessControlInfoSource;
 import org.springframework.aop.Advisor;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -25,15 +25,15 @@ public class SecurityAutoConfiguration {
 
         @Bean
         @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-        public AccessControlAttributeSource accessControlAttributeSource() {
-            return new AnnotationAccessControlAttributeSource();
+        public AccessControlInfoSource accessControlAttributeSource() {
+            return new AnnotationAccessControlInfoSource();
         }
 
         @Bean
         @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-        public Advisor accessControlAdvisor(AccessControlAttributeSource accessControlAttributeSource, AccessControlInterceptor accessControlInterceptor) {
-            AccessControlAttributeSourceAdvisor advisor = new AccessControlAttributeSourceAdvisor();
-            advisor.setAccessControlAttributeSource(accessControlAttributeSource);
+        public Advisor accessControlAdvisor(AccessControlInfoSource accessControlInfoSource, AccessControlInterceptor accessControlInterceptor) {
+            AccessControlInfoSourceAdvisor advisor = new AccessControlInfoSourceAdvisor();
+            advisor.setAccessControlInfoSource(accessControlInfoSource);
             advisor.setAdvice(accessControlInterceptor);
             advisor.setOrder(Ordered.HIGHEST_PRECEDENCE);
             return advisor;
@@ -41,9 +41,9 @@ public class SecurityAutoConfiguration {
 
         @Bean
         @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-        public AccessControlInterceptor accessControlInterceptor(AccessControlAttributeSource accessControlAttributeSource) {
+        public AccessControlInterceptor accessControlInterceptor(AccessControlInfoSource accessControlInfoSource) {
             AccessControlInterceptor interceptor = new AccessControlInterceptor();
-            interceptor.setAccessControlAttributeSource(accessControlAttributeSource);
+            interceptor.setAccessControlInfoSource(accessControlInfoSource);
             return interceptor;
         }
 

@@ -4,12 +4,12 @@ import org.springframework.aop.ClassFilter;
 import org.springframework.aop.Pointcut;
 import org.springframework.aop.support.AbstractBeanFactoryPointcutAdvisor;
 
-public class AccessControlAttributeSourceAdvisor extends AbstractBeanFactoryPointcutAdvisor {
+public class AccessControlInfoSourceAdvisor extends AbstractBeanFactoryPointcutAdvisor {
 
-    private final AccessControlAttributeSourcePointcut pointcut = new AccessControlAttributeSourcePointcut();
+    private final AccessControlInfoSourcePointcut pointcut = new AccessControlInfoSourcePointcut();
 
-    public void setAccessControlAttributeSource(AccessControlAttributeSource accessControlAttributeSource) {
-        this.pointcut.setAccessControlAttributeSource(accessControlAttributeSource);
+    public void setAccessControlInfoSource(AccessControlInfoSource accessControlInfoSource) {
+        this.pointcut.setAccessControlInfoSource(accessControlInfoSource);
     }
 
     public void setClassFilter(ClassFilter classFilter) {

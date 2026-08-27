@@ -5,6 +5,8 @@ import com.xwyyds.ResourceType;
 
 public abstract class PermissionResources {
 
+    public static final PermissionResource ANY = new GenericPermissionResource("*", ResourceType.ANY, "*");
+
     private PermissionResources() {
     }
 
