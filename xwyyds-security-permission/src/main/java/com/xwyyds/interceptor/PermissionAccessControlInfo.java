@@ -1,15 +1,22 @@
 package com.xwyyds.interceptor;
 
+import com.xwyyds.PermissionExpressionResolver;
+import com.xwyyds.annotation.Logical;
 import com.xwyyds.annotation.PermissionAccessControl;
+import org.springframework.util.Assert;
 
 import java.lang.annotation.Annotation;
+import java.util.Collections;
+import java.util.Set;
 
-public class PermissionAccessControlInfo implements AccessControlInfo {
+public record PermissionAccessControlInfo(Set<String> requiredPermissions, Logical mode) implements AccessControlInfo {
 
-    private final String permissionExpression;
-
-    public PermissionAccessControlInfo(String permissionExpression) {
-        this.permissionExpression = permissionExpression;
+    public PermissionAccessControlInfo(Set<String> requiredPermissions, Logical mode) {
+        Assert.notNull(requiredPermissions, "Required permissions must be not null");
+        Assert.notNull(mode, "Access control mode must be not null");
+        validate(requiredPermissions);
+        this.requiredPermissions = Collections.unmodifiableSet(requiredPermissions);
+        this.mode = mode;
     }
 
     @Override
@@ -17,17 +24,13 @@ public class PermissionAccessControlInfo implements AccessControlInfo {
         return PermissionAccessControl.class;
     }
 
-    public String requiredPermission() {
-        return this.permissionExpression;
+    private void validate(Set<String> requiredPermissions) {
+
     }
 
     public String getResourceName() {
-        String[] split = permissionExpression.split(":");
-        return split[0];
+        String[] array = requiredPermissions.toArray(new String[0]);
+        return array[0].split(PermissionExpressionResolver.DEFAULT_EXPRESSION_SEPARATOR)[0];
     }
 
-    @Override
-    public String toString() {
-        return this.permissionExpression;
-    }
 }

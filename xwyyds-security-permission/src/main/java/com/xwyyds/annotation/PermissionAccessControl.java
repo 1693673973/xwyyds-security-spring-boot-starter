@@ -11,9 +11,11 @@ import java.lang.annotation.*;
 @AccessControl
 public @interface PermissionAccessControl {
 
-    @AliasFor("hasPermission")
-    String value() default "";
+    @AliasFor("hasPermissions")
+    String[] value() default {};
 
     @AliasFor("value")
-    String hasPermission() default "";
+    String[] hasPermissions() default {};
+
+    Logical mode() default Logical.AND;
 }

@@ -11,15 +11,12 @@ import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public abstract class AbstractFallbackAccessControlInfoSource implements AccessControlInfoSource {
 
-    private final static Collection<AccessControlInfo> NULL_ACCESS_CONTROL_INFOS = Collections.emptyList();
+    private final static Collection<AccessControlInfo> NULL_ACCESS_CONTROL_MARK = Collections.emptyList();
 
     private final Log logger = LogFactory.getLog(getClass());
 
@@ -40,13 +37,10 @@ public abstract class AbstractFallbackAccessControlInfoSource implements AccessC
         if (ReflectionUtils.isObjectMethod(method)) {
             return null;
         }
-        if (!method.getDeclaringClass().getPackageName().startsWith("com.xwyyds.")) {
-            return null;
-        }
         Object cacheKey = getCacheKey(method, targetClass);
         Collection<AccessControlInfo> cached = acInfoCache.get(cacheKey);
         if (cached != null) {
-            return cached != NULL_ACCESS_CONTROL_INFOS ? cached : null;
+            return cached == NULL_ACCESS_CONTROL_MARK ? null : cached;
         }
         else {
             Collection<AccessControlInfo> acInfos = computeAccessControlInfos(method, targetClass);
@@ -57,7 +51,7 @@ public abstract class AbstractFallbackAccessControlInfoSource implements AccessC
                 this.acInfoCache.put(cacheKey, acInfos);
             }
             else if (cacheNull) {
-                this.acInfoCache.put(cacheKey, NULL_ACCESS_CONTROL_INFOS);
+                this.acInfoCache.put(cacheKey, NULL_ACCESS_CONTROL_MARK);
             }
             return acInfos;
         }
@@ -76,37 +70,35 @@ public abstract class AbstractFallbackAccessControlInfoSource implements AccessC
         //方法可能在接口上，我们需要获取来自目标类的属性。
         Method specificMethod = AopUtils.getMostSpecificMethod(method, targetClass);
 
-        // 首先尝试目标类中的方法。
-        Collection<AccessControlInfo> acInfosOnSpecificMethod = findAccessControlInfos(specificMethod);
-
-        // 其次尝试目标类上的访问控制属性。
-        Collection<AccessControlInfo> acInfosOnSpecificClass = findAccessControlInfos(specificMethod.getDeclaringClass());
+        Collection<AccessControlInfo> acInfos = getMergedAccessControlInfos(specificMethod);
 
         if (specificMethod != method) {
-            // 后备方案是查看原始方法。
-            Collection<AccessControlInfo> acInfosOnMethod = findAccessControlInfos(method);
-            if (acInfosOnMethod != null) {
-                acInfosOnSpecificMethod = acInfosOnMethod;
-            }
-
-            // 最后的备选是原始方法的类。
-            Collection<AccessControlInfo> acInfosOnClass = findAccessControlInfos(method.getDeclaringClass());
-            if (acInfosOnClass != null && ClassUtils.isUserLevelMethod(method)) {
-                acInfosOnSpecificClass = acInfosOnClass;
-            }
+            acInfos = getMergedAccessControlInfos(method);
         }
 
-        return combine(acInfosOnSpecificMethod, acInfosOnSpecificClass);
+        return acInfos;
     }
 
-    private @Nullable Collection<AccessControlInfo> combine(@Nullable Collection<AccessControlInfo> acInfosOnClass, @Nullable Collection<AccessControlInfo> acInfosOnMethod) {
-        if (acInfosOnClass == null) return acInfosOnMethod;
+    private @Nullable Collection<AccessControlInfo> getMergedAccessControlInfos(Method method) {
+        Collection<AccessControlInfo> acInfosOnMethod = findAccessControlInfos(method);
+        Collection<AccessControlInfo> acInfosOnClass = findAccessControlInfos(method.getDeclaringClass());
+
+        if (acInfosOnClass == null || !ClassUtils.isUserLevelMethod(method)) return acInfosOnMethod;
         else if (acInfosOnMethod == null) return acInfosOnClass;
         else {
-            Collection<AccessControlInfo> combined = new ArrayList<>(acInfosOnClass.size() + acInfosOnMethod.size());
-            combined.addAll(acInfosOnClass);
-            combined.addAll(acInfosOnMethod);
-            return combined;
+            Set<Class<? extends AccessControlInfo>> existedOnMethod = new HashSet<>(2);
+            Collection<AccessControlInfo> merged = new ArrayList<>(2);
+            for (AccessControlInfo acInfo : acInfosOnMethod) {
+                existedOnMethod.add(acInfo.getClass());
+                merged.add(acInfo);
+            }
+
+            for (AccessControlInfo acInfo : acInfosOnClass) {
+                if (!existedOnMethod.contains(acInfo.getClass())) {
+                    merged.add(acInfo);
+                }
+            }
+            return merged;
         }
     }
 

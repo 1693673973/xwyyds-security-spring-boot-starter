@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.reflect.AnnotatedElement;
 import java.util.Collection;
 
+@FunctionalInterface
 public interface AccessControlAnnotationParser {
 
     default boolean isCandidateClass(Class<?> targetClass) {

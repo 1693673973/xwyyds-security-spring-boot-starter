@@ -12,6 +12,7 @@ public class StandardScopeParserContext implements ScopeParserContext {
         return this.resourceAttributes;
     }
 
+    @Override
     public void setResourceAttributes(ResourceAttributes resourceAttributes) {
         this.resourceAttributes = resourceAttributes;
     }

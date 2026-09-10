@@ -15,7 +15,7 @@ import java.util.Set;
 
 public class SpringAccessControlAnnotationParser implements AccessControlAnnotationParser {
 
-    private final static Set<Class<? extends Annotation>> ACCESS_CONTROL_ANNOTATIONS = Set.of(PermissionAccessControl.class, RoledAccessControl.class);
+    public final static Set<Class<? extends Annotation>> ACCESS_CONTROL_ANNOTATIONS = Set.of(PermissionAccessControl.class, RoledAccessControl.class);
 
     @Override
     public boolean isCandidateClass(Class<?> targetClass) {
@@ -50,17 +50,17 @@ public class SpringAccessControlAnnotationParser implements AccessControlAnnotat
         }
         return acInfos;
     }
-
+    //TODO 支持自定义 ControlAnnotation
     private AccessControlInfo getAccessControlInfo(Annotation accessControlAnnotation) {
         if (accessControlAnnotation instanceof RoledAccessControl roledAccessControl) {
-            RoledAccessControlInfo info = new RoledAccessControlInfo();
-            info.addRoleNames(roledAccessControl.hasRoles());
-            return info;
+            String[] requiredRoleNames = roledAccessControl.hasRoles();
+            return new RoledAccessControlInfo(Set.of(requiredRoleNames), roledAccessControl.mode());
         }
         else if (accessControlAnnotation instanceof PermissionAccessControl permissionAccessControl) {
-            return new PermissionAccessControlInfo(permissionAccessControl.hasPermission());
+            String[] requiredPermissions = permissionAccessControl.hasPermissions();
+            return new PermissionAccessControlInfo(Set.of(requiredPermissions), permissionAccessControl.mode());
         }
-        return null;
+        throw new IllegalStateException();
     }
 
 }

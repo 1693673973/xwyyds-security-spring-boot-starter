@@ -16,4 +16,6 @@ public @interface RoledAccessControl {
 
     @AliasFor("value")
     String[] hasRoles() default {};
+
+    Logical mode() default Logical.OR;
 }

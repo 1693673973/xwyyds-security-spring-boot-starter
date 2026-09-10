@@ -6,6 +6,7 @@ import org.springframework.util.CollectionUtils;
 import java.lang.reflect.Method;
 import java.util.Collection;
 
+@FunctionalInterface
 public interface AccessControlInfoSource {
 
     default boolean isCandidateClass(Class<?> targetClass) {
