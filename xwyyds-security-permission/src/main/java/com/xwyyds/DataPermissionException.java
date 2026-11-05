@@ -1,7 +1,14 @@
 package com.xwyyds;
 
-public class DataPermissionControlException extends RuntimeException {
-  public DataPermissionControlException(String message) {
-    super(message);
-  }
+import org.jspecify.annotations.Nullable;
+
+public class DataPermissionException extends SecurityException {
+
+    public DataPermissionException(String message) {
+        super(message);
+    }
+
+    public DataPermissionException(@Nullable String message, @Nullable Throwable cause) {
+        super(message, cause);
+    }
 }

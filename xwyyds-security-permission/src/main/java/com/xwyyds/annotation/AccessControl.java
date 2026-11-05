@@ -1,24 +1,33 @@
 package com.xwyyds.annotation;
 
+import org.springframework.core.annotation.AliasFor;
 
 import java.lang.annotation.*;
 
-/**
- * 对资源进行访问控制。
- * <p>权限描述了，可以在某个资源的指定作用域内进行哪些操作。
- * <p>访问控制发生在权限鉴定之前，它是数据安全的第一道防线，它描述的是你有没有机会访问该资源。
- * <p><b>注意：</b>即使访问控制通过，也不一定代表你能够对该资源执行相应的操作。
- * <p>
- * <p>可以从哪些层面进行访问控制？
- * <ul>
- *     <li>身份层面
- *     <li>权限层面
- *     <li>其它
- * </ul>
- */
-@Target({ElementType.ANNOTATION_TYPE})
+@Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
+@Inherited
 @Documented
 public @interface AccessControl {
+
+    @AliasFor("condition")
+    String value() default "";
+
+    /**
+     * 用于使权限控制有条件的 Spring 表达式语言 (SpEL) 表达式。如果条件求值为 true，则进行权限控制。
+     *
+     * <p>默认值为 ""，表示始终进行权限控制。
+     * SpEL 表达式在专用上下文中求值，该上下文提供以下元数据：
+     * <ul>
+     * <li> {@code #root.method}、{@code #root.target} 分别用于引用
+     *      {@link java.lang.reflect.Method 方法}、目标对象。</li>
+     * <li>方法名称 ({@code #root.methodName}) 和目标类 ({@code #root.targetClass}) 的快捷方式也可用。</li>
+     * <li>方法参数可通过索引访问。例如，第二个参数可通过 {@code #root.args[1]}、{@code #p1} 或 {@code #a1} 访问。
+     * 如果信息可用，参数也可通过名称访问。</li>
+     * </ul>
+     *
+     */
+    @AliasFor("value")
+    String condition() default "";
 
 }

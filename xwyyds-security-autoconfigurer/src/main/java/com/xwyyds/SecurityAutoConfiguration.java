@@ -1,6 +1,6 @@
 package com.xwyyds;
 
-import com.xwyyds.interceptor.*;
+import com.xwyyds.interceptor1.*;
 import org.springframework.aop.Advisor;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -10,8 +10,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Role;
 import org.springframework.core.Ordered;
-
-import java.util.List;
 
 @EnableAspectJAutoProxy
 @Configuration(proxyBeanMethods = false)
@@ -46,6 +44,33 @@ public class SecurityAutoConfiguration {
             return interceptor;
         }
 
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    public static class DataPermissionControlConfiguration {
+
+        @Bean
+        @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+        public DataPermissionControlInfoSource dataPermissionControlInfoSource() {
+            return new AnnotationDataPermissionControlInfoSource();
+        }
+
+        @Bean
+        @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+        public DataPermissionControlInterceptor dataPermissionControlInterceptor(DataPermissionControlInfoSource dataPermissionControlInfoSource) {
+            DataPermissionControlInterceptor interceptor = new DataPermissionControlInterceptor();
+            interceptor.setDataPermissionControlInfoSource(dataPermissionControlInfoSource);
+            return interceptor;
+        }
+
+        @Bean
+        @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+        public DataPermissionControlAdvisor dataPermissionControlAdvisor(DataPermissionControlInfoSource dataPermissionControlInfoSource, DataPermissionControlInterceptor dataPermissionControlInterceptor) {
+            DataPermissionControlAdvisor advisor = new DataPermissionControlAdvisor();
+            advisor.setDataPermissionControlInfoSource(dataPermissionControlInfoSource);
+            advisor.setAdvice(dataPermissionControlInterceptor);
+            return advisor;
+        }
     }
 
 

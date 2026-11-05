@@ -1,6 +1,5 @@
 package com.xwyyds.scope;
 
-import com.xwyyds.annotation.AccessControl;
 import org.springframework.util.Assert;
 
 import java.util.Collections;
@@ -54,5 +53,9 @@ public class Scope {
             }
         }
         return false;
+    }
+
+    public String getScopeExpression(){
+        return "";
     }
 }

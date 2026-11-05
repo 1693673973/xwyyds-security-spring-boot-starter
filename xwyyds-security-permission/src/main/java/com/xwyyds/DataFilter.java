@@ -1,4 +1,7 @@
 package com.xwyyds;
 
-public class DataFilter {
+public interface DataFilter {
+
+    Object doFilter(Object data);
+
 }

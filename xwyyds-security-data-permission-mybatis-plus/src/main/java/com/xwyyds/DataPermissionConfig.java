@@ -1,15 +1,16 @@
 package com.xwyyds;
 
-import com.baomidou.mybatisplus.extension.plugins.inner.DataPermissionInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-public class MybatisPlusConfig {
+@ConditionalOnClass(MybatisPlusInterceptor.class)
+public class DataPermissionConfig {
 
     @Bean
-    public DataPermissionInterceptor dataPermissionInterceptor(){
-        DataPermissionInterceptor dataPermissionInterceptor = new DataPermissionInterceptor(new CustomDataPermissionHandler());
-
+    public MybatisPlusInterceptorPostProcessor mybatisPlusInterceptorPostProcessor() {
+        return new MybatisPlusInterceptorPostProcessor();
     }
 }
