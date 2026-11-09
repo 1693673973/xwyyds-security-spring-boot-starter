@@ -1,5 +1,6 @@
 package com.xwyyds.interceptor;
 
+import com.xwyyds.AccessControlException;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
@@ -11,14 +12,14 @@ import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.context.expression.AnnotatedElementKey;
 import org.springframework.core.BridgeMethodResolver;
-import org.springframework.util.Assert;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
-import org.springframework.util.ObjectUtils;
+import org.springframework.expression.EvaluationContext;
+import org.springframework.expression.spel.support.StandardEvaluationContext;
+import org.springframework.util.*;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -26,7 +27,11 @@ public abstract class PermissionAspectSupport implements BeanFactoryAware, Initi
 
     protected final Log logger = LogFactory.getLog(getClass());
 
-    private final Map<PermissionControlAttributeKey, PermissionControlAttributeMetadata> metadataCache = new ConcurrentHashMap<>(1024);
+    private final Map<PermissionControlAttributeCacheKey, PermissionControlAttributeMetadata> metadataCache = new ConcurrentHashMap<>(1024);
+
+    private final StandardEvaluationContext originalEvaluationContext = new StandardEvaluationContext();
+
+    private final PermissionExpressionEvaluator evaluator = new PermissionExpressionEvaluator(new PermissionEvaluationContextFactory(this.originalEvaluationContext));
 
     private @Nullable PermissionControlAttributeSource permissionControlAttributeSource;
 
@@ -50,19 +55,84 @@ public abstract class PermissionAspectSupport implements BeanFactoryAware, Initi
         Assert.notNull(permissionControlAttributeSource, "PermissionControlAttributeSource must not be null!");
     }
 
-    //提供一套权限控制的模板
-    protected @Nullable Object execute(Object target, Method method, @Nullable Object[] args, final InvocationCallback invocation) {
+    protected @Nullable Object execute(Object target, Method method, @Nullable Object[] args, final InvocationCallback invocation) throws Throwable {
         Class<?> targetClass = AopProxyUtils.ultimateTargetClass(target);
         PermissionControlAttributeSource permissionControlAttributeSource = getPermissionControlAttributeSource();
         if (permissionControlAttributeSource != null) {
             if (permissionControlAttributeSource.hasPermissionControlAttributes(targetClass)) {
                 //执行类级别的权限控制
+                Collection<PermissionControlAttribute> attributesOnClass = permissionControlAttributeSource.getPermissionControlAttributes(targetClass);
+                if (!CollectionUtils.isEmpty(attributesOnClass)) {
+                    executeWithinClass(new PermissionControlContexts(attributesOnClass, target, method, targetClass, args, true));
+                }
             }
             if (permissionControlAttributeSource.hasPermissionControlAttributes(method, targetClass)) {
                 //执行方法级别的权限控制
+                Collection<PermissionControlAttribute> attributesOnMethod = permissionControlAttributeSource.getPermissionControlAttributes(method, targetClass);
+                if (!CollectionUtils.isEmpty(attributesOnMethod)) {
+                    return executeWithinMethod(invocation, method, new PermissionControlContexts(attributesOnMethod, target, method, targetClass, args, false));
+                }
+            }
+        }
+        return invocation.invoke();
+    }
+
+    //类上面的权限控制条件不应该依赖于具体的方法
+    private void executeWithinClass(PermissionControlContexts contexts) throws Throwable {
+        executeAccessControl(contexts.getAccessControlContexts());
+        executeDataPermissionControl(null, null, contexts.getDataPermissionContexts());
+    }
+
+    private @Nullable Object executeWithinMethod(InvocationCallback invocation, Method method, PermissionControlContexts contexts) throws Throwable {
+        executeAccessControl(contexts.getAccessControlContexts());
+        return executeDataPermissionControl(invocation, method, contexts.getDataPermissionContexts());
+    }
+
+    private void executeAccessControl(Collection<PermissionControlContext> accessControlContexts) {
+        if (!accessControlContexts.isEmpty()) {
+            for (PermissionControlContext accessControlContext : accessControlContexts) {
+                if (!accessControlContext.isConditionPass()) {
+                    throw new AccessControlException("您没有权限访问该资源!");
+                }
+            }
+        }
+    }
+
+    private @Nullable Object executeDataPermissionControl(@Nullable InvocationCallback invocation, @Nullable Method method, Collection<PermissionControlContext> permissionControlContexts) throws Throwable {
+        if (!permissionControlContexts.isEmpty()) {
+            boolean requireInvokeMethod = false;
+            for (PermissionControlContext permissionControlContext : permissionControlContexts) {
+                if (permissionControlContext.isConditionPass()) {
+                    if (invocation == null || method == null) {
+                        executeClassDataPermissionControl(permissionControlContext);
+                    }
+                    else {
+                        executeMethodDataPermissionControl(permissionControlContext);
+                        requireInvokeMethod = true;
+                    }
+                }
+            }
+            if (invocation != null && requireInvokeMethod) {
+                return invokeOperation(invocation);
             }
         }
         return null;
+    }
+
+    private void executeClassDataPermissionControl(PermissionControlContext dataPermissionControlContext) {
+        //1.根据当前类对应的资源获取允许访问的方法集合
+        //2.判断当前调用的方法是否在允许访问的方法集合内
+    }
+
+    private void executeMethodDataPermissionControl(PermissionControlContext dataPermissionControlContext) throws Throwable {
+        //1.根据资源和操作获取权限作用域
+        //2.将作用域信息放到数据权限控制上下文中
+        //3.调用底层方法
+
+    }
+
+    protected @Nullable Object invokeOperation(InvocationCallback invoker) throws Throwable {
+        return invoker.invoke();
     }
 
     @FunctionalInterface
@@ -70,27 +140,25 @@ public abstract class PermissionAspectSupport implements BeanFactoryAware, Initi
         @Nullable Object invoke() throws Throwable;
     }
 
-    private static class PermissionControlAttributeKey implements Comparable<PermissionControlAttributeKey> {
+    private static class PermissionControlAttributeCacheKey implements Comparable<PermissionControlAttributeCacheKey> {
 
         private final PermissionControlAttribute permissionControlAttribute;
 
         private final AnnotatedElementKey annotatedElementKey;
 
-        public PermissionControlAttributeKey(PermissionControlAttribute permissionControlAttribute, Class<?> targetClass) {
+        public PermissionControlAttributeCacheKey(PermissionControlAttribute permissionControlAttribute, Class<?> targetClass) {
             this.permissionControlAttribute = permissionControlAttribute;
-            this.annotatedElementKey = new AnnotatedElementKey(targetClass, targetClass);
+            this.annotatedElementKey = new AnnotatedElementKey(targetClass, null);
         }
 
-        public PermissionControlAttributeKey(PermissionControlAttribute permissionControlAttribute, Method method, @Nullable Class<?> targetClass) {
+        public PermissionControlAttributeCacheKey(PermissionControlAttribute permissionControlAttribute, Method method, @Nullable Class<?> targetClass) {
             this.permissionControlAttribute = permissionControlAttribute;
             this.annotatedElementKey = new AnnotatedElementKey(method, targetClass);
         }
 
         @Override
         public boolean equals(@Nullable Object other) {
-            return this == other || (other instanceof PermissionControlAttributeKey that &&
-                    this.permissionControlAttribute.equals(that.permissionControlAttribute) &&
-                    this.annotatedElementKey.equals(that.annotatedElementKey));
+            return this == other || (other instanceof PermissionControlAttributeCacheKey that && this.permissionControlAttribute.equals(that.permissionControlAttribute) && this.annotatedElementKey.equals(that.annotatedElementKey));
         }
 
         @Override
@@ -99,7 +167,7 @@ public abstract class PermissionAspectSupport implements BeanFactoryAware, Initi
         }
 
         @Override
-        public int compareTo(PermissionControlAttributeKey other) {
+        public int compareTo(PermissionControlAttributeCacheKey other) {
             int result = this.permissionControlAttribute.getName().compareTo(other.permissionControlAttribute.getName());
             if (result == 0) {
                 result = this.annotatedElementKey.compareTo(other.annotatedElementKey);
@@ -125,24 +193,30 @@ public abstract class PermissionAspectSupport implements BeanFactoryAware, Initi
             this.method = method != null ? BridgeMethodResolver.findBridgedMethod(method) : null;
             this.targetClass = targetClass;
             this.targetMethod = method != null && !Proxy.isProxyClass(targetClass) ? AopUtils.getMostSpecificMethod(method, targetClass) : this.method;
-            this.classOrMethodKey = method != null ? new AnnotatedElementKey(targetMethod, targetClass) : new AnnotatedElementKey(targetClass, targetClass);
+            this.classOrMethodKey = method != null ? new AnnotatedElementKey(targetMethod, targetClass) : new AnnotatedElementKey(targetClass, null);
         }
     }
 
-    protected static class PermissionControlContext {
+    protected class PermissionControlContext {
 
         private final PermissionControlAttributeMetadata metadata;
 
         private final Object target;
 
+        private final Method method;
+
         private final @Nullable Object[] args;
 
         private @Nullable Boolean conditionPassing;
 
-        protected PermissionControlContext(PermissionControlAttributeMetadata metadata, Object target, @Nullable Object[] args) {
+        private final boolean onClass;
+
+        protected PermissionControlContext(PermissionControlAttributeMetadata metadata, Object target, Method method, @Nullable Object[] args, boolean onClass) {
             this.metadata = metadata;
             this.target = target;
-            this.args = extractArgs(metadata.method, args);//需要去代理对象对应的方法中提取运行时参数
+            this.method = method;
+            this.args = extractArgs(method, args);
+            this.onClass = onClass;
         }
 
         private @Nullable Object[] extractArgs(Method method, @Nullable Object[] args) {
@@ -155,17 +229,77 @@ public abstract class PermissionAspectSupport implements BeanFactoryAware, Initi
             System.arraycopy(varArgs, 0, combinedArgs, args.length - 1, varArgs.length);
             return combinedArgs;
         }
-    }
 
-    private static class PermissionControlContexts {
-
-        private final MultiValueMap<Class<? extends PermissionControlAttribute>, PermissionControlContext> contexts;
-
-        public PermissionControlContexts(Collection<PermissionControlAttribute> attrs, Object target,
-                                         Method method, Class<?> targetClass, @Nullable Object[] args) {
-            this.contexts = new LinkedMultiValueMap<>(attrs.size());
-
+        protected boolean isConditionPass() {
+            if (conditionPassing == null) {
+                String conditionExpression = this.metadata.attribute.getCondition();
+                if (StringUtils.hasText(conditionExpression)) {
+                    EvaluationContext evaluationContext = createEvaluationContext(this.metadata.attribute.getClass(), onClass);
+                    this.conditionPassing = evaluator.condition(conditionExpression, this.metadata.classOrMethodKey, evaluationContext);
+                }
+                else {
+                    this.conditionPassing = true;
+                }
+            }
+            return this.conditionPassing;
         }
 
+        private EvaluationContext createEvaluationContext(Class<? extends PermissionControlAttribute> attrType, boolean onClass) {
+            return onClass ? evaluator.createStandardEvaluationContext(attrType, target, this.metadata.targetClass) : evaluator.createMethodEvaluationContext(attrType, this.metadata.method, args, target, this.metadata.targetClass, this.metadata.targetMethod);
+        }
+    }
+
+
+    private class PermissionControlContexts {
+
+        private final Map<Class<? extends PermissionControlAttribute>, PermissionControlContext> accessControlContexts;
+
+        private final Map<Class<? extends PermissionControlAttribute>, PermissionControlContext> dataPermissionContexts;
+
+        public PermissionControlContexts(Collection<PermissionControlAttribute> attrs, Object target, Method method, Class<?> targetClass, @Nullable Object[] args, boolean onClass) {
+            this.accessControlContexts = new LinkedHashMap<>(1);
+            this.dataPermissionContexts = new LinkedHashMap<>(1);
+            for (PermissionControlAttribute attr : attrs) {
+                PermissionControlContext context = onClass ? getPermissionControlContext(attr, target, method, targetClass, args, true) : getPermissionControlContext(attr, target, method, targetClass, args, false);
+                if (attr instanceof DataPermissionControlAttribute) {
+                    this.dataPermissionContexts.put(attr.getClass(), context);
+                }
+                else {
+                    this.accessControlContexts.put(attr.getClass(), context);
+                }
+            }
+        }
+
+        public boolean isRequireDataPermissionControl() {
+            return this.dataPermissionContexts.isEmpty();
+        }
+
+        public Collection<PermissionControlContext> getAccessControlContexts() {
+            return this.accessControlContexts.values();
+        }
+
+        public Collection<PermissionControlContext> getDataPermissionContexts() {
+            return this.dataPermissionContexts.values();
+        }
+    }
+
+    protected PermissionControlContext getPermissionControlContext(PermissionControlAttribute permissionControlAttribute, Object target, Method method, Class<?> targetClass, @Nullable Object[] args, boolean onClass) {
+        PermissionControlAttributeMetadata metadata = onClass ? getPermissionControlAttributeMetadata(permissionControlAttribute, null, targetClass) : getPermissionControlAttributeMetadata(permissionControlAttribute, method, targetClass);
+        return new PermissionControlContext(metadata, target, method, args, onClass);
+    }
+
+    protected PermissionControlAttributeMetadata getPermissionControlAttributeMetadata(PermissionControlAttribute permissionControlAttribute, @Nullable Method method, Class<?> targetClass) {
+        PermissionControlAttributeCacheKey cacheKey = method == null ? new PermissionControlAttributeCacheKey(permissionControlAttribute, targetClass) : new PermissionControlAttributeCacheKey(permissionControlAttribute, method, targetClass);
+        PermissionControlAttributeMetadata metadata = this.metadataCache.get(cacheKey);
+        if (metadata == null) {
+            metadata = new PermissionControlAttributeMetadata(permissionControlAttribute, targetClass, method);
+            this.metadataCache.put(cacheKey, metadata);
+        }
+        return metadata;
+    }
+
+    protected void clearMetadataCache() {
+        this.metadataCache.clear();
+        this.evaluator.clear();
     }
 }

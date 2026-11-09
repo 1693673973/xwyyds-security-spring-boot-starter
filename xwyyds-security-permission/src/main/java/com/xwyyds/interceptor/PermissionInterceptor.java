@@ -11,8 +11,8 @@ public class PermissionInterceptor extends PermissionAspectSupport implements Me
 
     @Override
     public @Nullable Object invoke(final MethodInvocation invocation) throws Throwable {
-
         Method method = invocation.getMethod();
+        logger.info("PermissionInterceptor 拦截到"+method.getName()+"方法调用");
 
         Object target = invocation.getThis();
         Assert.notNull(target, "target must not be null!");

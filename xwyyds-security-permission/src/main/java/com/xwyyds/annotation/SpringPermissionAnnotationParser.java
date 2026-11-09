@@ -108,13 +108,13 @@ public class SpringPermissionAnnotationParser implements PermissionAnnotationPar
 
     private String getRequiresRolesCondition(AnnotatedElement ae, RequiresRoles requiresRoles) {
         validateRequiresRolesAttribute(ae, requiresRoles);
-        ConditionParser<RequiresRoles> conditionParser = getConditionParser(requiresRoles.getClass());
+        ConditionParser<RequiresRoles> conditionParser = getConditionParser(RequiresRoles.class);
         return conditionParser.parse(requiresRoles);
     }
 
     private <T extends Annotation> ConditionParser<T> getConditionParser(Class<? extends T> pcAnno) {
         return this.conditionParsers.stream()
-                .filter(conditionParser -> conditionParser.annotationType() == pcAnno)
+                .filter(conditionParser -> conditionParser.annotationType().equals(pcAnno))
                 .findFirst()
                 .get();
     }
@@ -155,7 +155,7 @@ public class SpringPermissionAnnotationParser implements PermissionAnnotationPar
 
     private String getRequiresPermissionsCondition(AnnotatedElement ae, RequiresPermissions requiresPermissions) {
         validateRequiresPermissions(ae, requiresPermissions);
-        ConditionParser<RequiresPermissions> conditionParser = getConditionParser(requiresPermissions.getClass());
+        ConditionParser<RequiresPermissions> conditionParser = getConditionParser(RequiresPermissions.class);
         return conditionParser.parse(requiresPermissions);
     }
 
@@ -193,7 +193,7 @@ public class SpringPermissionAnnotationParser implements PermissionAnnotationPar
     }
 
     private String getRequiresReadCondition(AnnotatedElement ae, RequiresRead requiresRead) {
-        ConditionParser<RequiresRead> conditionParser = getConditionParser(requiresRead.getClass());
+        ConditionParser<RequiresRead> conditionParser = getConditionParser(RequiresRead.class);
         return conditionParser.parse(requiresRead);
     }
 
@@ -205,7 +205,7 @@ public class SpringPermissionAnnotationParser implements PermissionAnnotationPar
     }
 
     private String getRequiresWriteCondition(AnnotatedElement ae, RequiresWrite requiresWrite) {
-        ConditionParser<RequiresWrite> conditionParser = getConditionParser(requiresWrite.getClass());
+        ConditionParser<RequiresWrite> conditionParser = getConditionParser(RequiresWrite.class);
         return conditionParser.parse(requiresWrite);
     }
 
@@ -226,19 +226,19 @@ public class SpringPermissionAnnotationParser implements PermissionAnnotationPar
         public String parse(RequiresRoles requiresRoles) {
             String role = requiresRoles.hasRole();
             if (!role.isEmpty()) {
-                return HAS_ROLE_CONDITION_PREFIX + "(" + role + ")";
+                return HAS_ROLE_CONDITION_PREFIX + "('" + role + "')";
             }
 
             String[] any = requiresRoles.any();
             if (any.length > 0) {
-                String args = String.join(",", any);
-                return HAS_ANY_ROLES_CONDITION_PREFIX + "(" + args + ")";
+                String args = String.join("','", any);
+                return HAS_ANY_ROLES_CONDITION_PREFIX + "('" + args + "')";
             }
 
             String[] all = requiresRoles.all();
             if (all.length > 0) {
                 String args = String.join(",", all);
-                return HAS_ALL_ROLES_CONDITION_PREFIX + "(" + args + ")";
+                return HAS_ALL_ROLES_CONDITION_PREFIX + "('" + args + "')";
             }
             throw new IllegalArgumentException();
         }
@@ -260,16 +260,16 @@ public class SpringPermissionAnnotationParser implements PermissionAnnotationPar
         public String parse(RequiresPermissions requiresPermissions) {
             String permission = requiresPermissions.hasPermission();
             if (!permission.isEmpty()) {
-                return HAS_PERMISSION_CONDITION_PREFIX + "(" + permission + ")";
+                return HAS_PERMISSION_CONDITION_PREFIX + "('" + permission + "')";
             }
 
             String[] any = requiresPermissions.any();
             if (any.length > 0) {
-                return HAS_ANY_PERMISSION_CONDITION_PREFIX + "(" + String.join(",", any) + ")";
+                return HAS_ANY_PERMISSION_CONDITION_PREFIX + "('" + String.join("','", any) + "')";
             }
             String[] all = requiresPermissions.all();
             if (all.length > 0) {
-                return HAS_ALL_PERMISSION_CONDITION_PREFIX + "(" + String.join(",", all) + ")";
+                return HAS_ALL_PERMISSION_CONDITION_PREFIX + "('" + String.join("','", all) + "')";
             }
             throw new IllegalArgumentException();
         }
@@ -284,7 +284,7 @@ public class SpringPermissionAnnotationParser implements PermissionAnnotationPar
 
         @Override
         public String parse(RequiresRead requiresRead) {
-            return RequiresPermissionsConditionParser.HAS_PERMISSION_CONDITION_PREFIX + "(" + requiresRead.resource() + ":read)";
+            return RequiresPermissionsConditionParser.HAS_PERMISSION_CONDITION_PREFIX + "('" + requiresRead.resource() + ":read')";
         }
 
         @Override
@@ -297,7 +297,7 @@ public class SpringPermissionAnnotationParser implements PermissionAnnotationPar
 
         @Override
         public String parse(RequiresWrite requiresWrite) {
-            return RequiresPermissionsConditionParser.HAS_PERMISSION_CONDITION_PREFIX + "(" + requiresWrite.resource() + ":write)";
+            return RequiresPermissionsConditionParser.HAS_PERMISSION_CONDITION_PREFIX + "('" + requiresWrite.resource() + ":write')";
         }
 
         @Override

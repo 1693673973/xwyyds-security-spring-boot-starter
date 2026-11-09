@@ -8,7 +8,7 @@ import java.lang.annotation.*;
 @Retention(RetentionPolicy.RUNTIME)
 @Inherited
 @Documented
-@RequiresPermissions
+//@RequiresPermissions
 public @interface RequiresRead {
 
     @AliasFor("resource")
@@ -17,6 +17,6 @@ public @interface RequiresRead {
     @AliasFor("value")
     String resource() default "";
 
-    @AliasFor(annotation = RequiresPermissions.class, attribute = "condition")
+//    @AliasFor(annotation = RequiresPermissions.class, attribute = "condition")
     String condition() default "";
 }

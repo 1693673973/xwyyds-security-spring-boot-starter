@@ -15,6 +15,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 public abstract class AbstractPermissionControlAttributeSource implements PermissionControlAttributeSource {
 
@@ -22,8 +23,8 @@ public abstract class AbstractPermissionControlAttributeSource implements Permis
 
     protected final Log logger = LogFactory.getLog(getClass());
 
-    private final Map<Class<?>, Collection<PermissionControlAttribute>> attrCacheOnClass = new ConcurrentHashMap<>(1024);
-    private final Map<Object, Collection<PermissionControlAttribute>> attrCacheOnMethod = new ConcurrentHashMap<>(1024);
+    private final Map<Class<?>, Collection<PermissionControlAttribute>> classCache = new ConcurrentHashMap<>(1024);
+    private final Map<Object, Collection<PermissionControlAttribute>> methodCache = new ConcurrentHashMap<>(1024);
 
     @Override
     public boolean hasPermissionControlAttributes(Class<?> targetClass) {
@@ -41,65 +42,41 @@ public abstract class AbstractPermissionControlAttributeSource implements Permis
     }
 
     private @Nullable Collection<PermissionControlAttribute> getPermissionControlAttributes(Class<?> targetClass, boolean cacheNull) {
-        Class<?> cacheKey = targetClass;
-        Collection<PermissionControlAttribute> cached = this.attrCacheOnClass.get(cacheKey);
-        if (cached != null) {
-            return cached != NULL_PERMISSION_CONTROL_ATTRIBUTES ? cached : null;
-        }
-        else {
-            Collection<PermissionControlAttribute> computed = computePermissionControlAttributes(targetClass);
-            if (computed != null) {
-                if (logger.isTraceEnabled()) {
-                    logger.trace("adding PermissionControlAttribute");
-                }
-                this.attrCacheOnClass.put(cacheKey, computed);
-            }
-            else if (cacheNull) {
-                this.attrCacheOnClass.put(cacheKey, NULL_PERMISSION_CONTROL_ATTRIBUTES);
-            }
-            return computed;
-        }
+        return getPermissionControlAttributes(targetClass, classCache, cacheNull, () -> findPermissionControlAttributes(targetClass));
     }
 
     @Override
     public @Nullable Collection<PermissionControlAttribute> getPermissionControlAttributes(Method method, @Nullable Class<?> targetClass) {
+        if (ReflectionUtils.isObjectMethod(method)) {
+            return null;
+        }
         return getPermissionControlAttributes(method, targetClass, true);
     }
 
     private @Nullable Collection<PermissionControlAttribute> getPermissionControlAttributes(Method method, @Nullable Class<?> targetClass, boolean cacheNull) {
-        if (ReflectionUtils.isObjectMethod(method)) {
-            return null;
-        }
         Object cacheKey = getCacheKeyOnMethod(method, targetClass);
-        Collection<PermissionControlAttribute> cached = this.attrCacheOnMethod.get(cacheKey);
+        return getPermissionControlAttributes(cacheKey, methodCache, cacheNull, () -> computePermissionControlAttributes(method, targetClass));
+    }
+
+
+    private <K> @Nullable Collection<PermissionControlAttribute> getPermissionControlAttributes(K cacheKey, Map<K, Collection<PermissionControlAttribute>> cache, boolean cacheNull, Supplier<Collection<PermissionControlAttribute>> computer) {
+        Collection<PermissionControlAttribute> cached = cache.get(cacheKey);
         if (cached != null) {
             return cached != NULL_PERMISSION_CONTROL_ATTRIBUTES ? cached : null;
         }
         else {
-            Collection<PermissionControlAttribute> computed = computePermissionControlAttributes(method, targetClass);
+            Collection<PermissionControlAttribute> computed = computer.get();
             if (computed != null) {
                 if (logger.isTraceEnabled()) {
                     logger.trace("adding PermissionControlAttribute");
                 }
-                this.attrCacheOnMethod.put(cacheKey, computed);
+                cache.put(cacheKey, computed);
             }
             else if (cacheNull) {
-                this.attrCacheOnMethod.put(cacheKey, NULL_PERMISSION_CONTROL_ATTRIBUTES);
+                cache.put(cacheKey, NULL_PERMISSION_CONTROL_ATTRIBUTES);
             }
             return computed;
         }
-
-    }
-
-    private Collection<PermissionControlAttribute> computePermissionControlAttributes(Class<?> targetClass) {
-        //获取用户定义的类
-        Class<?> specificClass = ClassUtils.getUserClass(targetClass);
-
-        Collection<PermissionControlAttribute> pcAttrs = findPermissionControlAttributes(specificClass);
-        if (pcAttrs != null) {
-            return pcAttrs;
-        }
-        return null;
     }
 
     private Collection<PermissionControlAttribute> computePermissionControlAttributes(Method method, @Nullable Class<?> targetClass) {
@@ -119,7 +96,7 @@ public abstract class AbstractPermissionControlAttributeSource implements Permis
         //后备方案是查看原始方法。
         if (specificMethod != method) {
             pcAttrs = findPermissionControlAttributes(method);
-            if (pcAttrs != null && ClassUtils.isUserLevelMethod(method)) {
+            if (pcAttrs != null) {
                 return pcAttrs;
             }
         }

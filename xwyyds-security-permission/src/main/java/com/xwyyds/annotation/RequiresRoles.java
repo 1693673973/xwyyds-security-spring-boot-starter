@@ -8,7 +8,7 @@ import java.lang.annotation.*;
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @Inherited
-@AccessControl
+//@AccessControl
 public @interface RequiresRoles {
 
     @AliasFor("hasRole")
