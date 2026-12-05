@@ -2,6 +2,7 @@ package com.xwyyds;
 
 import org.jspecify.annotations.Nullable;
 
+import java.io.Serializable;
 import java.util.Collection;
 
 /**
@@ -9,7 +10,9 @@ import java.util.Collection;
  */
 public interface UserDetails {
 
-    String getUserName();
+    Serializable getId();
+
+    String getUsername();
 
     @Nullable String getPassword();
 

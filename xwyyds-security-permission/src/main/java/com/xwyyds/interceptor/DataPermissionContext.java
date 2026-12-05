@@ -1,11 +1,18 @@
 package com.xwyyds.interceptor;
 
+import com.xwyyds.DataPermission;
+
+import java.util.Collection;
+
 public class DataPermissionContext {
 
-    private final String scope;
+    private final Collection<DataPermission> dataPermissions;
 
+    public DataPermissionContext(Collection<DataPermission> dataPermissions) {
+        this.dataPermissions = dataPermissions;
+    }
 
-    public DataPermissionContext(String scope) {
-        this.scope = scope;
+    public Collection<DataPermission> getDataPermissions() {
+        return dataPermissions;
     }
 }

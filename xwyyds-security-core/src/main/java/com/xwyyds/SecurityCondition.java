@@ -1,5 +1,7 @@
 package com.xwyyds;
 
+import com.xwyyds.context.SecurityContext;
+
 /**
  * 描述一个安全条件
  */

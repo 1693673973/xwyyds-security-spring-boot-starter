@@ -1,6 +1,13 @@
 package com.xwyyds.interceptor;
 
 import com.xwyyds.AccessControlException;
+import com.xwyyds.Actions;
+import com.xwyyds.DataPermission;
+import com.xwyyds.DataPermissionException;
+import com.xwyyds.scope.Scope;
+import com.xwyyds.support.GenericPermission;
+import com.xwyyds.support.PermissionActions;
+import com.xwyyds.support.PermissionResources;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
@@ -18,9 +25,7 @@ import org.springframework.util.*;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public abstract class PermissionAspectSupport implements BeanFactoryAware, InitializingBean {
@@ -122,13 +127,26 @@ public abstract class PermissionAspectSupport implements BeanFactoryAware, Initi
     private void executeClassDataPermissionControl(PermissionControlContext dataPermissionControlContext) {
         //1.根据当前类对应的资源获取允许访问的方法集合
         //2.判断当前调用的方法是否在允许访问的方法集合内
+        Collection<String> methods = Collections.singleton("*");
+        if (!methods.contains("*") && !methods.contains(dataPermissionControlContext.method.getName())) {
+            throw new DataPermissionException("您没有权限访问" + dataPermissionControlContext.method.getName() + "方法！");
+        }
     }
 
     private void executeMethodDataPermissionControl(PermissionControlContext dataPermissionControlContext) throws Throwable {
         //1.根据资源和操作获取权限作用域
         //2.将作用域信息放到数据权限控制上下文中
         //3.调用底层方法
-
+        PermissionControlAttribute attribute = dataPermissionControlContext.metadata.attribute;
+        if (attribute instanceof DataPermissionControlAttribute attr) {
+            String resource = attr.getResource();
+            Set<String> actions = attr.getActions();
+            Collection<DataPermission> dataPermissions = List.of(new GenericPermission(PermissionResources.ofData(resource, "/datapath"),
+                    PermissionActions.of(actions.toArray(new String[0])),
+                    new Scope(null)));
+            DataPermissionContext dataPermissionContext = new DataPermissionContext(dataPermissions);
+            DataPermissionContextHolder.set(dataPermissionContext);
+        }
     }
 
     protected @Nullable Object invokeOperation(InvocationCallback invoker) throws Throwable {

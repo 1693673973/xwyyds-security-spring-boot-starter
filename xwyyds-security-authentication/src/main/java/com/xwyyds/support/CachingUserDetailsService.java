@@ -6,6 +6,9 @@ import com.xwyyds.UserDetailsService;
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 
+import java.util.Collection;
+import java.util.List;
+
 /**
  * 由于UserDetailsService和UserDetailsCache可能有多种组合的实现类，为了避免类爆炸，通过装饰器模式实现
  */
@@ -34,4 +37,5 @@ public class CachingUserDetailsService implements UserDetailsService {
 
         return userDetails;
     }
+
 }

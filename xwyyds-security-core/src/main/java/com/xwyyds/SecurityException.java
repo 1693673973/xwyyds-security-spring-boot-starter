@@ -3,7 +3,7 @@ package com.xwyyds;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.NestedRuntimeException;
 
-public abstract class SecurityException extends NestedRuntimeException {
+public abstract class SecurityException extends RuntimeException {
 
     public SecurityException(String message) {
         super(message);
